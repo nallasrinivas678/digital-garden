@@ -12,6 +12,7 @@ import {
   deleteMatch,
   extractResumeText,
   fetchJobText,
+  getSkillGaps,
   listMatches,
   openMatch,
   placeBullet,
@@ -21,6 +22,7 @@ import {
   type FormatCheck,
   type MatchSummary,
   type MatchView,
+  type SkillGapReport,
   type RequirementStatus,
   type RewriteProposal,
 } from '../lib/resumeMatchApi'
@@ -68,12 +70,16 @@ export default function ResumeMatch() {
   const [currentText, setCurrentText] = useState('')
   // The user's saved matches (null until loaded), for the list at the top.
   const [saved, setSaved] = useState<MatchSummary[] | null>(null)
+  // Skills that saved jobs keep asking for (null until loaded; only worth showing for two or more jobs).
+  const [gaps, setGaps] = useState<SkillGapReport | null>(null)
   const resultRef = useRef<HTMLDivElement>(null)
 
   const refreshSaved = useCallback(async () => {
     if (!token) return
     try {
       setSaved(await listMatches(token))
+      // A second request, and also a convenience: a failure only hides the gaps card.
+      setGaps(await getSkillGaps(token).catch(() => null))
     } catch {
       // The list is a convenience; the page works without it.
       setSaved((current) => current ?? [])
@@ -138,6 +144,8 @@ export default function ResumeMatch() {
         <p className="font-mono text-xs text-brand-500 uppercase tracking-widest">Resume match</p>
         <h1 className="text-xl font-semibold text-slate-900 mt-1">How well does your resume fit this job?</h1>
       </header>
+
+      {gaps && gaps.jobs >= 2 && gaps.gaps.length > 0 && <SkillGaps report={gaps} />}
 
       {saved && saved.length > 0 && (
         <SavedMatches matches={saved} openId={result?.matchId ?? null} disabled={busy !== null} onOpen={onOpen} onDelete={onDelete} />
@@ -236,6 +244,33 @@ export default function ResumeMatch() {
         )}
       </div>
     </div>
+  )
+}
+
+// The skills that saved jobs keep asking for and the resume lacks, most often first. It only compares
+// wording (so "K8s" and "Kubernetes" stay apart), which the note says.
+function SkillGaps({ report }: { report: SkillGapReport }) {
+  return (
+    <section className="card-glow rounded-xl bg-surface-card p-5 space-y-3">
+      <h2 className="text-sm font-medium text-slate-900">Skills you are missing most</h2>
+      <p className="text-xs text-slate-500">
+        Across your {report.jobs} saved jobs, using each job&apos;s latest version. Matching is by wording, so different names for one skill are counted apart.
+      </p>
+      <ul className="max-h-56 overflow-auto divide-y divide-surface-border">
+        {report.gaps.map((gap) => (
+          <li key={gap.text} className="flex items-baseline justify-between gap-3 py-1.5 text-sm">
+            <span className="min-w-0 truncate text-slate-700">
+              {gap.text}
+              {gap.kind === 'must' && <span className="ml-1.5 text-xs text-slate-400">must-have</span>}
+            </span>
+            <span className="shrink-0 text-xs text-slate-500">
+              missing in {gap.missing} of {gap.jobs}
+              {gap.partial > 0 && `, partly in ${gap.partial}`}
+            </span>
+          </li>
+        ))}
+      </ul>
+    </section>
   )
 }
 
