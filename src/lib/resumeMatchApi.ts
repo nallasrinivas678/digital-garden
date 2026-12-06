@@ -167,6 +167,29 @@ export function openMatch(accessToken: string, matchId: string): Promise<MatchVi
   return call<MatchView>(accessToken, `/matches/${encodeURIComponent(matchId)}`, { method: 'GET' })
 }
 
+/** One skill that saved jobs ask for and the resume lacks, with how often. */
+export interface SkillGap {
+  text: string
+  kind: RequirementKind
+  /** In how many jobs the latest version is missing it, partly shows it, or meets it. */
+  missing: number
+  partial: number
+  met: number
+  /** In how many jobs it appears at all. */
+  jobs: number
+}
+
+export interface SkillGapReport {
+  /** How many saved jobs were looked at. */
+  jobs: number
+  gaps: SkillGap[]
+}
+
+/** The skills missing most often across the saved jobs (worked out from saved results; no model call). */
+export function getSkillGaps(accessToken: string): Promise<SkillGapReport> {
+  return call<SkillGapReport>(accessToken, '/skill-gaps', { method: 'GET' })
+}
+
 /** Deletes a match and every version of it. */
 export function deleteMatch(accessToken: string, matchId: string): Promise<void> {
   return call<void>(accessToken, `/matches/${encodeURIComponent(matchId)}`, { method: 'DELETE' })
